@@ -1,0 +1,164 @@
+/* stylelint-disable at-rule-no-unknown */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+    --pb-cream: #fdf6ec;
+    --pb-rose: #e8a598;
+    --pb-lavender: #c9b8e8;
+    --pb-charcoal: #1a1a2e;
+}
+
+html, body, #root {
+    height: 100%;
+}
+
+body {
+    margin: 0;
+    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: var(--pb-cream);
+    color: var(--pb-charcoal);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+.font-serif-display {
+    font-family: 'Playfair Display', Georgia, serif;
+}
+
+.font-sans-dm {
+    font-family: 'DM Sans', sans-serif;
+}
+
+/* Soft warm gradient background for app shell */
+.pb-bg {
+    background:
+        radial-gradient(1200px 700px at 80% -10%, rgba(232, 165, 152, 0.35), transparent 60%),
+        radial-gradient(900px 600px at -10% 100%, rgba(201, 184, 232, 0.4), transparent 60%),
+        linear-gradient(180deg, #fdf6ec 0%, #fbeede 100%);
+    min-height: 100vh;
+}
+
+.pb-glass {
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    box-shadow: 0 12px 40px rgba(26, 26, 46, 0.08);
+}
+
+.pb-pill {
+    border-radius: 9999px;
+    padding: 0.5rem 1.1rem;
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    transition: transform 200ms ease, background 200ms ease, box-shadow 200ms ease;
+    color: #1a1a2e;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.pb-pill:hover {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.85);
+}
+
+.pb-pill[data-active="true"] {
+    background: #e8a598;
+    color: white;
+    box-shadow: 0 8px 24px rgba(232, 165, 152, 0.45);
+}
+
+.pb-btn-primary {
+    background: #e8a598;
+    color: white;
+    border-radius: 9999px;
+    padding: 0.85rem 1.6rem;
+    font-weight: 600;
+    transition: transform 200ms ease, box-shadow 200ms ease, background 200ms ease;
+    box-shadow: 0 10px 28px rgba(232, 165, 152, 0.45);
+}
+
+.pb-btn-primary:hover {
+    transform: translateY(-2px);
+    background: #e69b8d;
+}
+
+.pb-btn-primary:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.pb-btn-secondary {
+    background: rgba(255, 255, 255, 0.6);
+    color: #1a1a2e;
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    border-radius: 9999px;
+    padding: 0.85rem 1.6rem;
+    font-weight: 600;
+    transition: transform 200ms ease, background 200ms ease;
+}
+
+.pb-btn-secondary:hover {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.92);
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* Flash overlay */
+@keyframes pb-flash {
+    0% { opacity: 0; }
+    15% { opacity: 1; }
+    100% { opacity: 0; }
+}
+.pb-flash-anim {
+    animation: pb-flash 480ms ease-out forwards;
+}
+
+/* Countdown pulse */
+@keyframes pb-pulse {
+    0% { transform: scale(1.4); opacity: 0; }
+    20% { opacity: 1; }
+    100% { transform: scale(0.85); opacity: 0; }
+}
+.pb-countdown-num {
+    animation: pb-pulse 900ms ease-out forwards;
+}
+
+/* shadcn vars retained */
+@layer base {
+    :root {
+        --background: 36 70% 96%;
+        --foreground: 240 24% 14%;
+        --card: 0 0% 100%;
+        --card-foreground: 240 24% 14%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 240 24% 14%;
+        --primary: 9 65% 75%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 260 50% 88%;
+        --secondary-foreground: 240 24% 14%;
+        --muted: 36 30% 92%;
+        --muted-foreground: 240 10% 40%;
+        --accent: 260 50% 88%;
+        --accent-foreground: 240 24% 14%;
+        --destructive: 0 84.2% 60.2%;
+        --destructive-foreground: 0 0% 98%;
+        --border: 36 40% 88%;
+        --input: 36 40% 88%;
+        --ring: 9 65% 75%;
+        --radius: 1rem;
+    }
+}
+
+@layer base {
+    * { @apply border-border; }
+}
+
+@layer base {
+    [data-debug-wrapper="true"] { display: contents !important; }
+}
