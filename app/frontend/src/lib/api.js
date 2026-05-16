@@ -1,7 +1,8 @@
-const BUILD_BACKEND = process.env.REACT_APP_BACKEND_URL || "http://localhost:8000";
+const BUILD_BACKEND = process.env.REACT_APP_BACKEND_URL || null;
 const RUNTIME_BACKEND = (typeof window !== "undefined" && window._env_ && window._env_.BACKEND_URL) || null;
-const BACKEND_URL = RUNTIME_BACKEND || BUILD_BACKEND;
-export const API = `${BACKEND_URL}/api`;
+const ORIGIN = (typeof window !== "undefined" && window.location && window.location.origin) || "http://localhost:8000";
+const BACKEND_URL = RUNTIME_BACKEND || BUILD_BACKEND || ORIGIN;
+export const API = `${BACKEND_URL.replace(/\/$/, '')}/api`;
 
 export async function createRoom() {
   const res = await fetch(`${API}/rooms`, { method: "POST" });

@@ -1,6 +1,8 @@
 from fastapi import FastAPI, APIRouter, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi.responses import PlainTextResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
+from starlette.staticfiles import StaticFiles
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
@@ -10,13 +12,20 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict
 import uuid
 from datetime import datetime, timezone, timedelta
+import socket
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+# Optional MongoDB setup: if `MONGO_URL` is not provided we fall back to an in-memory
+# store so the server can run as a local LAN host without requiring a remote DB.
+mongo_url = os.environ.get('MONGO_URL')
+if mongo_url:
+    client = AsyncIOMotorClient(mongo_url)
+    db = client[os.environ.get('DB_NAME', 'phonebooth')]
+else:
+    client = None
+    db = None
 
 app = FastAPI()
 api_router = APIRouter(prefix='/api')
@@ -25,7 +34,7 @@ api_router = APIRouter(prefix='/api')
 ROOM_WORDS = [
     "ROSE", "MOON", "STAR", "LOVE", "GLOW", "DUSK", "DAWN", "MILK",
     "PEAR", "PLUM", "RUBY", "JADE", "MINT", "SAGE", "LILY", "IRIS",
-    "WAVE", "SNOW", "FERN", "POND", "BIRD", "CLOU", "BELL", "HONI",
+    "WAVE", "SNOW", "FERN", "POND", "BIRD", "BEES", "BELL", "PINK",
 ]
 
 def generate_room_code() -> str:
@@ -52,7 +61,10 @@ async def create_room():
     # try a few codes in case of collision (very unlikely)
     for _ in range(10):
         code = generate_room_code()
-        existing = await db.rooms.find_one({"code": code})
+        if db is not None:
+            existing = await db.rooms.find_one({"code": code})
+        else:
+            existing = code in rooms_inmemory
         if not existing:
             break
     else:
@@ -60,16 +72,23 @@ async def create_room():
 
     now = datetime.now(timezone.utc).isoformat()
     doc = {"code": code, "created_at": now, "host_connected": False, "guest_connected": False}
-    await db.rooms.insert_one(doc)
+    if db is not None:
+        await db.rooms.insert_one(doc)
+    else:
+        rooms_inmemory[code] = doc
     return RoomOut(code=code, created_at=now)
 
 @api_router.get("/rooms/{code}")
 async def get_room(code: str):
     code = code.upper()
-    room = await db.rooms.find_one({"code": code}, {"_id": 0})
-    if not room:
-        raise HTTPException(404, "Room not found")
-    return room
+    # check in-memory store first
+    if code in rooms_inmemory:
+        return rooms_inmemory[code]
+    if db is not None:
+        room = await db.rooms.find_one({"code": code}, {"_id": 0})
+        if room:
+            return room
+    raise HTTPException(404, "Room not found")
 
 # ---- WebSocket signaling ----
 class RoomHub:
@@ -157,12 +176,13 @@ async def check_room_simple(code: str):
     # check in-memory first, then fallback to DB
     if code in rooms_inmemory:
         return {"exists": True, "code": code}
-    try:
-        room = await db.rooms.find_one({"code": code}, {"_id": 0})
-        if room:
-            return {"exists": True, "code": code}
-    except Exception:
-        pass
+    if db is not None:
+        try:
+            room = await db.rooms.find_one({"code": code}, {"_id": 0})
+            if room:
+                return {"exists": True, "code": code}
+        except Exception:
+            pass
     raise HTTPException(status_code=404, detail="Room not found")
 
 
@@ -196,11 +216,14 @@ async def ws_endpoint(websocket: WebSocket, code: str, role: str = "guest"):
     await websocket.accept()
     code = code.upper()
     # ensure room exists (auto-create if missing for resilience)
-    room_doc = await db.rooms.find_one({"code": code})
-    if not room_doc:
-        await websocket.send_text(json.dumps({"type": "error", "message": "Room not found"}))
-        await websocket.close()
-        return
+    if db is not None:
+        room_doc = await db.rooms.find_one({"code": code})
+        if not room_doc:
+            now = datetime.now(timezone.utc).isoformat()
+            await db.rooms.insert_one({"code": code, "created_at": now, "host_connected": False, "guest_connected": False})
+    else:
+        if code not in rooms_inmemory:
+            rooms_inmemory[code] = {"code": code, "created_at": datetime.now(timezone.utc).isoformat(), "host_connected": False, "guest_connected": False}
 
     assigned_role = await hub.join(code, role, websocket)
     await websocket.send_text(json.dumps({"type": "joined", "role": assigned_role, "code": code}))
@@ -227,6 +250,23 @@ async def ws_endpoint(websocket: WebSocket, code: str, role: str = "guest"):
 
 app.include_router(api_router)
 
+# Serve frontend build if present so a user can run the backend locally and have
+# peers connect over the LAN by opening http://<host-ip>:<port>/ in their browser.
+build_dir = ROOT_DIR.parent / 'frontend' / 'build'
+if build_dir.exists():
+    app.mount('/', StaticFiles(directory=str(build_dir), html=True), name='frontend')
+
+
+# Provide a dynamic runtime env script so the SPA can pick up the proper backend
+# origin when served from the host machine. If `public/env.js` exists in the
+# build it will be served by StaticFiles and override this route.
+@app.get('/env.js')
+async def env_js():
+    # The client will evaluate window.location.origin so we set BACKEND_URL to
+    # that value on the browser side to ensure the UI connects back to the
+    # same origin that served the app.
+    return PlainTextResponse("window._env_ = { BACKEND_URL: window.location.origin };", media_type='application/javascript')
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
@@ -245,11 +285,39 @@ logger = logging.getLogger(__name__)
 @app.on_event("startup")
 async def on_startup():
     try:
-        cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
-        await db.rooms.delete_many({"created_at": {"$lt": cutoff}})
+        if db is not None:
+            cutoff = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+            await db.rooms.delete_many({"created_at": {"$lt": cutoff}})
     except Exception as e:
         logger.warning(f"Startup cleanup failed: {e}")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    client.close()
+    if client is not None:
+        client.close()
+
+
+# Helper to get the host machine's LAN IP for informational printing when run
+def get_lan_ip() -> str:
+    try:
+        # connect to a public IP to force OS to reveal the outbound interface
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+
+if __name__ == '__main__':
+    # Allow launching the backend directly for local/LAN use. Defaults to
+    # 0.0.0.0 so peers on the same network can reach it. Use `PORT` and
+    # `HOST` env vars to override.
+    import uvicorn
+    host = os.environ.get('HOST', '0.0.0.0')
+    port = int(os.environ.get('PORT', '8000'))
+    print(f"Starting PhoneBooth backend on {host}:{port}")
+    if host == '0.0.0.0':
+        print(f"Accessible on LAN at http://{get_lan_ip()}:{port}/")
+    uvicorn.run('server:app', host=host, port=port, reload=False)

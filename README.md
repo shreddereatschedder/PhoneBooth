@@ -33,6 +33,38 @@ cd app/frontend
 npm start
 ```
 
+Local LAN hosting (no external hosting)
+--------------------------------------
+
+You can run the backend locally and have another person on the same local network connect directly to your machine — no cloud hosting required.
+
+1. Build the frontend (optional; the backend will serve the `build/` folder if present):
+
+```powershell
+cd app/frontend
+npm ci --legacy-peer-deps
+npm run build
+```
+
+2. Start the backend (it will serve the built frontend and provide the WebSocket endpoints):
+
+```powershell
+cd app/backend
+.\.venv\Scripts\Activate.ps1
+python server.py
+# or: python -m uvicorn server:app --host 0.0.0.0 --port 8000
+```
+
+3. Share the host IP printed by the server (or run `ipconfig`) and have the other user open:
+
+```
+http://<HOST_IP>:8000/
+```
+
+Notes:
+- Ensure your OS firewall allows inbound connections to the chosen port (default `8000`).
+- This approach works when both users are on the same LAN. For Internet-wide connections you'd still need port forwarding or a public relay.
+
 Deploying frontend to GitHub Pages
 - Push your branch (typically `main`) and the workflow will run automatically to build `app/frontend` and publish to GitHub Pages.
 
