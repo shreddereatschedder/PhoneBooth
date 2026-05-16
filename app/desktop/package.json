@@ -1,0 +1,33 @@
+{
+  "name": "phonebooth-desktop",
+  "version": "0.1.0",
+  "description": "PhoneBooth desktop wrapper (Electron)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^25.0.0",
+    "electron-builder": "^24.6.0"
+  },
+  "build": {
+    "appId": "com.phonebooth.desktop",
+    "productName": "PhoneBooth",
+    "files": [
+      "**/*",
+      "../app/frontend/build/**",
+      "../app/backend/**"
+    ],
+    "extraResources": [
+      {
+        "from": "../app/backend/",
+        "to": "server"
+      }
+    ],
+    "win": {
+      "target": ["nsis"]
+    }
+  }
+}
