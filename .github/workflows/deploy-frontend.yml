@@ -4,6 +4,10 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      backend_url:
+        description: 'Optional backend base URL to bake into the frontend runtime config'
+        required: false
 
 jobs:
   build-and-deploy:
@@ -16,6 +20,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Write runtime env file
+        env:
+          FRONTEND_BACKEND_URL: ${{ github.event.inputs.backend_url || secrets.BACKEND_URL || '' }}
+        run: |
+          mkdir -p app/frontend/public
+          cat > app/frontend/public/env.js <<'EOF'
+          window._env_ = { BACKEND_URL: "${FRONTEND_BACKEND_URL}" };
+          EOF
       - name: Install dependencies
         working-directory: app/frontend
         run: npm ci

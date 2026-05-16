@@ -1,4 +1,6 @@
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const BUILD_BACKEND = process.env.REACT_APP_BACKEND_URL || "http://localhost:8000";
+const RUNTIME_BACKEND = (typeof window !== "undefined" && window._env_ && window._env_.BACKEND_URL) || null;
+const BACKEND_URL = RUNTIME_BACKEND || BUILD_BACKEND;
 export const API = `${BACKEND_URL}/api`;
 
 export async function createRoom() {

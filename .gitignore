@@ -1,0 +1,23 @@
+# Node
+app/frontend/node_modules/
+app/frontend/build/
+app/frontend/.cache/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*-env/
+
+# Env files
+.env
+.env.*
+
+# IDE/editor
+.vscode/
+.DS_Store
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

@@ -41,3 +41,27 @@ Publishing the backend image
 
 Optional: automatic backend deploy to Render
 - You can add an additional workflow to call Render's API (or use Render's GitHub integration) to create/update a service. That requires `RENDER_SERVICE_ID` and `RENDER_API_KEY` repository secrets.
+
+Automatic deploy flow (what I added)
+- The backend workflow builds and pushes a Docker image to `ghcr.io`.
+- If you set the repository secrets `RENDER_API_KEY` and `RENDER_SERVICE_ID`, the backend workflow will call the Render API to trigger a deploy and attempt to discover the service's domain.
+- If the Render deploy succeeds and a domain is discovered, the backend workflow will trigger the frontend deploy workflow and pass the backend URL as an input. The frontend workflow will bake that URL into `app/frontend/public/env.js` so the site points at the live backend.
+
+Repository secrets you should set (instructions -> Settings → Secrets → Actions)
+- `RENDER_API_KEY` — API key for Render (if you use Render). Optional if you don't use Render.
+- `RENDER_SERVICE_ID` — Your Render service id to trigger deploys. Optional.
+- `BACKEND_URL` — (optional) If you prefer to manage the backend externally, set this to the public backend URL and the frontend deploy workflow will embed it into the static site.
+
+Fly deployment (recommended free option)
+- Fly.io offers a free tier suitable for small apps and supports deploying Docker images. If you want an automated, free backend deploy that works well with the GitHub image build I added, set these repository secrets:
+	- `FLY_API_TOKEN` — your Fly personal access token
+	- `FLY_APP_NAME` — the Fly app name (used to compute the public domain `https://<FLY_APP_NAME>.fly.dev`)
+
+How it works with Fly
+- The backend workflow will push the Docker image to GHCR. If `FLY_API_TOKEN` and `FLY_APP_NAME` are set, the workflow will call `flyctl deploy --image ... --app <FLY_APP_NAME>` and then the frontend workflow will be dispatched with `https://<FLY_APP_NAME>.fly.dev` as the backend URL to bake into the static site.
+
+If you prefer a different provider, tell me and I will add provider-specific steps. For Fly I can also add a small helper script to create an app using the Fly API if you want me to (requires the token).
+
+If you'd like, I can:
+- Add a workflow that deploys directly to Railway, Fly, or Render's GitHub integration (requires provider-specific secrets).
+- Create an automated Render service creation script, but that requires an account token and some configuration (region, instance plan).
